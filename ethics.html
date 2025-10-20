@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Model Engineering College - Canteen Management</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+  body { background: #f6f8fa; color: #333; }
+
+  header { background: #004aad; color: #fff; text-align: center; padding: 1rem 0; font-size: 1.4rem; letter-spacing: 1px; }
+
+  .container { max-width: 900px; margin: 2rem auto; background: white; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); padding: 1.5rem; }
+  .hidden { display: none; }
+
+  h2 { margin-bottom: 1rem; color: #004aad; }
+
+  .menu-section { margin-bottom: 2rem; }
+  .menu-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+  .menu-card { border: 1px solid #ddd; padding: 1rem; border-radius: 10px; text-align: center; background: #fafafa; transition: 0.3s; }
+  .menu-card:hover { transform: scale(1.02); }
+
+  button { background: #004aad; color: #fff; border: none; padding: 0.6rem 1.2rem; border-radius: 8px; cursor: pointer; transition: 0.3s; }
+  button:hover { background: #00337a; }
+
+  .login-box, .admin-section { text-align: center; }
+  input, select { width: 80%; padding: 0.5rem; margin: 0.5rem 0; border: 1px solid #ccc; border-radius: 8px; }
+
+  .admin-dashboard { display: flex; flex-direction: column; align-items: center; }
+  .admin-dashboard h3 { margin-top: 1rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+  table, th, td { border: 1px solid #ddd; }
+  th, td { padding: 0.6rem; text-align: center; }
+
+  .order-card { background: #e8f0fe; padding: 0.8rem; border-radius: 10px; margin-bottom: 0.8rem; }
+  .order-card strong { color: #004aad; }
+
+  @media(max-width:600px) {
+    .menu-items { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>🍽️ Model Engineering College - Canteen Management</header>
+
+<div class="container">
+
+  <!-- Login Page -->
+  <div id="loginPage" class="login-box">
+    <h2>Admin Login</h2>
+    <input id="adminUser" placeholder="Username" /><br>
+    <input id="adminPass" placeholder="Password" type="password"/><br>
+    <button onclick="login()">Login</button>
+    <p style="margin-top:1rem;">or <a href="#" onclick="showClient()">Continue as Client</a></p>
+  </div>
+
+  <!-- Client Menu -->
+  <div id="clientPage" class="hidden">
+    <h2>Menu</h2>
+    <div id="menuList"></div>
+    <hr>
+    <h3>Your Order</h3>
+    <div id="cart"></div>
+    <button onclick="placeOrder()">Place Order</button>
+    <p style="margin-top:1rem;"><a href="#" onclick="showLogin()">Back to Login</a></p>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div id="adminPage" class="hidden admin-section">
+    <h2>Admin Dashboard</h2>
+    <div class="admin-dashboard">
+      <h3>Add / Update Menu</h3>
+      <input id="itemName" placeholder="Item name" />
+      <input id="itemPrice" placeholder="Price (₹)" type="number" />
+      <select id="itemCategory">
+        <option>Breakfast</option>
+        <option>Lunch</option>
+        <option>Snacks</option>
+        <option>Drinks</option>
+      </select><br>
+      <button onclick="addMenuItem()">Add / Update Item</button>
+
+      <h3>Current Menu</h3>
+      <div id="adminMenu"></div>
+
+      <h3>Orders</h3>
+      <div id="orderList"></div>
+
+      <button style="margin-top:1rem;background:red" onclick="logout()">Logout</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ADMIN_USER = "admin";
+const ADMIN_PASS = "1234";
+
+function $(id){ return document.getElementById(id); }
+
+function showLogin(){
+  $("loginPage").classList.remove("hidden");
+  $("clientPage").classList.add("hidden");
+  $("adminPage").classList.add("hidden");
+}
+function showClient(){
+  $("loginPage").classList.add("hidden");
+  $("clientPage").classList.remove("hidden");
+  $("adminPage").classList.add("hidden");
+  renderMenu();
+}
+function showAdmin(){
+  $("loginPage").classList.add("hidden");
+  $("clientPage").classList.add("hidden");
+  $("adminPage").classList.remove("hidden");
+  renderAdminMenu();
+  renderOrders();
+}
+
+function login(){
+  const u = $("adminUser").value.trim();
+  const p = $("adminPass").value.trim();
+  if(u===ADMIN_USER && p===ADMIN_PASS){
+    localStorage.setItem("isAdmin","true");
+    showAdmin();
+  } else {
+    alert("Invalid login!");
+  }
+}
+
+function logout(){
+  localStorage.removeItem("isAdmin");
+  showLogin();
+}
+
+function getMenu(){
+  return JSON.parse(localStorage.getItem("menu") || "[]");
+}
+function saveMenu(menu){
+  localStorage.setItem("menu", JSON.stringify(menu));
+}
+
+function addMenuItem(){
+  let name = $("itemName").value.trim();
+  let price = $("itemPrice").value.trim();
+  let category = $("itemCategory").value;
+  if(!name || !price) return alert("Please fill all fields");
+
+  let menu = getMenu();
+  const existing = menu.find(i=>i.name.toLowerCase()===name.toLowerCase());
+  if(existing){
+    existing.price = price;
+    existing.category = category;
+  } else {
+    menu.push({name, price, category});
+  }
+  saveMenu(menu);
+  $("itemName").value = $("itemPrice").value = "";
+  renderAdminMenu();
+}
+
+function renderMenu(){
+  const menu = getMenu();
+  const categories = ["Breakfast","Lunch","Snacks","Drinks"];
+  let html = "";
+  categories.forEach(cat=>{
+    html += `<div class='menu-section'>
+      <h3>${cat}</h3>
+      <div class='menu-items'>`;
+    menu.filter(i=>i.category===cat).forEach(item=>{
+      html += `<div class='menu-card'>
+        <strong>${item.name}</strong><br>₹${item.price}<br>
+        <button onclick="addToCart('${item.name}',${item.price})">Add</button>
+      </div>`;
+    });
+    html += "</div></div>";
+  });
+  $("menuList").innerHTML = html;
+}
+
+let cart = [];
+function addToCart(name, price){
+  cart.push({name, price});
+  renderCart();
+}
+function renderCart(){
+  if(cart.length===0){ $("cart").innerHTML="No items added."; return; }
+  let total = 0;
+  let html = "";
+  cart.forEach((item,i)=>{
+    total += item.price;
+    html += `<div>${item.name} - ₹${item.price} <button onclick="removeCart(${i})">x</button></div>`;
+  });
+  html += `<hr><strong>Total: ₹${total}</strong>`;
+  $("cart").innerHTML = html;
+}
+function removeCart(i){
+  cart.splice(i,1);
+  renderCart();
+}
+function placeOrder(){
+  if(cart.length===0) return alert("Cart is empty!");
+  const orders = JSON.parse(localStorage.getItem("orders") || "[]");
+  const newOrder = { id: Date.now(), items: cart, time: new Date().toLocaleTimeString() };
+  orders.push(newOrder);
+  localStorage.setItem("orders", JSON.stringify(orders));
+  cart = [];
+  renderCart();
+  alert("Order placed successfully!");
+}
+
+function renderAdminMenu(){
+  const menu = getMenu();
+  if(menu.length===0){ $("adminMenu").innerHTML="<p>No items yet.</p>"; return; }
+  let html = "<table><tr><th>Name</th><th>Category</th><th>Price</th><th>Action</th></tr>";
+  menu.forEach((m,i)=>{
+    html += `<tr><td>${m.name}</td><td>${m.category}</td><td>₹${m.price}</td>
+    <td><button onclick="deleteItem(${i})">Delete</button></td></tr>`;
+  });
+  html += "</table>";
+  $("adminMenu").innerHTML = html;
+}
+function deleteItem(i){
+  let menu = getMenu();
+  menu.splice(i,1);
+  saveMenu(menu);
+  renderAdminMenu();
+}
+
+function renderOrders(){
+  const orders = JSON.parse(localStorage.getItem("orders") || "[]");
+  if(orders.length===0){ $("orderList").innerHTML="<p>No orders yet.</p>"; return; }
+  let html="";
+  orders.forEach(o=>{
+    html += `<div class='order-card'>
+      <strong>Order #${o.id}</strong> (${o.time})<br>
+      ${o.items.map(i=>`${i.name} (₹${i.price})`).join(", ")}
+    </div>`;
+  });
+  $("orderList").innerHTML = html;
+}
+
+// auto-login if admin already logged
+if(localStorage.getItem("isAdmin")==="true"){ showAdmin(); }
+else { showLogin(); }
+</script>
+
+</body>
+</html>
